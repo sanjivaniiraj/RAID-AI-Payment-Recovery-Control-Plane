@@ -1,5 +1,5 @@
-import { evaluatePolicy } from './policy';
-import { scorePayment } from './risk-model';
+import { evaluatePolicy } from './policy.js';
+import { scorePayment } from './risk-model.js';
 
 const METHODS = ['UPI','Card','Netbanking','Wallet'];
 const BANKS = ['HDFC','ICICI','SBI','Axis','Kotak'];
