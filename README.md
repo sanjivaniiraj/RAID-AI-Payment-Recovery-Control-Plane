@@ -93,3 +93,13 @@ RAID now includes a counterfactual endpoint (`POST /api/counterfactual`) that co
 
 ## Architecture upgrade (v3)
 The decision path is now Observe → Reconstruct → Diagnose → Predict → Policy Gate → Verify. The counterfactual endpoint estimates expected value for Recover Now, Verify First and Escalate so the system can explain not only what it recommends, but why alternative actions are worse.
+
+## Local unit tests
+
+Run the deterministic safety and decision-logic suite with:
+
+```bash
+npm test
+```
+
+The suite covers recovery-policy gates, duplicate-charge and late-authorization handling, risk-model state classification, and counterfactual option ordering. See [TESTING.md](./TESTING.md) for scope and limitations. These tests do not call live payment or AI providers and do not move money.
