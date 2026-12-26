@@ -1,5 +1,9 @@
 # RAID AI : Revenue Recovery Control Plane
 
+[![CI](https://github.com/sanjivaniiraj/RAID-AI-Payment-Recovery-Control-Plane/actions/workflows/ci.yml/badge.svg)](https://github.com/sanjivaniiraj/RAID-AI-Payment-Recovery-Control-Plane/actions/workflows/ci.yml)
+
+
+
 RAID is a hackathon prototype for the Razorpay AI Revenue Recovery track. It demonstrates an agentic loop that detects revenue at risk, reconstructs ambiguous payment states, diagnoses root cause, selects a bounded intervention, verifies the outcome, and records an audit trail.
 
 ## Demo positioning
