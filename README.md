@@ -28,66 +28,33 @@ npm start
 The UI's recovery numbers are synthetic evaluation/demo values. Do not present them as production Razorpay results. The prototype does not contain real payment credentials or production payment execution.
 
 
-## Backend upgrade
+## Implementation status and limitations
 
-RAID now includes a server-side API/control layer under `app/api` and reusable services under `lib`. The browser never receives Razorpay secrets or the Supabase service-role key.
+This repository is a prototype, not a production payment service. The current tracked source includes the Next.js UI, deterministic recovery/policy modules, a Razorpay REST helper, a webhook-signature verification helper, and local unit tests.
 
-### Server endpoints
-- `GET /api/health`
-- `POST /api/analyze` — diagnosis + deterministic policy gate + audit
-- `POST /api/recover` — policy-gated execution adapter
-- `POST /api/verify` — Razorpay payment status verification
-- `POST /api/razorpay/webhook` — HMAC validation + webhook idempotency
+**Important implementation boundary:** the tracked repository tree does not currently contain the documented `app/api/*` route handlers or a deployable Razorpay webhook receiver. Therefore, references below to `/api/razorpay/webhook`, `/api/analyze`, `/api/recover`, `/api/verify`, `/api/counterfactual`, and `/api/evaluate` describe intended integration paths, not verified live endpoints in this commit. Do not configure a real Razorpay webhook against this demo yet.
 
-### Database
-Run `supabase/schema.sql` in Supabase. Tables: `transactions`, `webhook_events`, `recovery_attempts`, `audit_logs`.
+The `razorpay.js` helper can make authenticated Razorpay REST calls when test credentials are configured, and `verifyWebhookSignature` validates HMAC-SHA256 signatures over the exact raw payload. The helper alone does not receive HTTP requests, persist events, or provide replay protection.
 
-### Environment
-Copy `.env.example` to your deployment settings. Use Razorpay **Test Mode** credentials only for the buildathon demo.
+The UI's recovery numbers and benchmark examples are synthetic. No live payment processing, customer charging, or production recovery performance is claimed.
 
-### Recovery safety
-RAID does not let the AI directly move money. `lib/policy.js` is the final authority. For an authorized Razorpay payment, the adapter can capture after policy approval. For a failed payment, the adapter creates a bounded retry Order rather than silently charging the customer; a customer/payment flow must still complete that new order. Razorpay's capture API only changes an authorized payment to captured.
+## Local setup
 
+```bash
+npm install
+npm run dev
+```
 
-## Deploy to Vercel — shortlist/demo checklist
+For local checks:
 
-1. Push this folder to GitHub.
-2. Import the repository into Vercel as a **Next.js** project.
-3. Keep the build command as `next build`.
-4. For the no-credential demo, deploy with no environment variables: the UI and deterministic safety fallback still work.
-5. For the full test-mode integration, add these Vercel environment variables under **Settings → Environment Variables**:
-   - `RAZORPAY_KEY_ID`
-   - `RAZORPAY_KEY_SECRET`
-   - `RAZORPAY_WEBHOOK_SECRET`
-   - `OPENAI_API_KEY` (optional; without it RAID uses the deterministic fallback)
-   - `OPENAI_MODEL` (optional, defaults to `gpt-5-mini`)
-   - `SUPABASE_URL` (optional)
-   - `SUPABASE_SERVICE_ROLE_KEY` (optional)
-   - `MAX_RETRY_AMOUNT_INR=10000`
-   - `MIN_RECOVERY_CONFIDENCE=0.85`
-   - `MAX_DUPLICATE_RISK=0.20`
-6. Redeploy after changing environment variables.
+```bash
+npm test
+npm run build
+```
 
-### Jury demo path
+## Environment and secrets
 
-**Hero → Run recovery batch → Decision Simulator → Run reconstruction → Why did RAID choose this? → Failure Lab → Razorpay Integration → Audit Trail.**
-
-The product intentionally labels synthetic evaluation values as synthetic. Never claim synthetic metrics are live Razorpay production metrics.
-
-### Razorpay Test-mode webhook integration
-
-Configure a Razorpay **Test Mode** webhook to POST events to:
-
-`/api/razorpay/webhook`
-
-Supported payment lifecycle events:
-- `payment.failed` — records the failed payment state for diagnosis/recovery decisions.
-- `payment.authorized` — preserves authorization evidence so RAID can block an unsafe retry.
-- `payment.captured` — records successful settlement evidence for verification.
-
-**Security:** RAID verifies the `x-razorpay-signature` header using HMAC-SHA256 over the exact raw webhook body and `RAZORPAY_WEBHOOK_SECRET`. **Idempotency:** `x-razorpay-event-id` is checked against the `webhook_events` table before processing a duplicate event. This keeps repeated delivery from creating duplicate transaction records.
-
-The UI may show `IMPLEMENTED · SECRET REQUIRED` when no secret is configured. That is a configuration state, not a missing integration: the adapter and verification logic are already in the repository.
+Never commit credentials. Razorpay credentials and any future database/model credentials must be stored in the deployment platform's encrypted environment settings. Use Razorpay Test Mode only during development. No secrets are required to run the deterministic UI and unit tests.
 
 ## Decision optimization
 RAID now includes a counterfactual endpoint (`POST /api/counterfactual`) that compares RECOVER NOW, VERIFY FIRST and ESCALATE using expected value and duplicate-risk cost. It is decision support only; it never moves money.
