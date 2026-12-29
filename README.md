@@ -1,76 +1,69 @@
-# RAID AI : Revenue Recovery Control Plane
+# RAID AI — Payment Recovery Control Plane
 
 [![CI](https://github.com/sanjivaniiraj/RAID-AI-Payment-Recovery-Control-Plane/actions/workflows/ci.yml/badge.svg)](https://github.com/sanjivaniiraj/RAID-AI-Payment-Recovery-Control-Plane/actions/workflows/ci.yml)
 
+RAID is a hackathon prototype exploring safer payment-recovery decisions. It combines a Next.js dashboard with deterministic risk, policy, and counterfactual modules. The demo uses synthetic payment scenarios; it does not charge customers or move money.
 
+## Product principles
 
-RAID is a hackathon prototype for the Razorpay AI Revenue Recovery track. It demonstrates an agentic loop that detects revenue at risk, reconstructs ambiguous payment states, diagnoses root cause, selects a bounded intervention, verifies the outcome, and records an audit trail.
+- **AI may advise; deterministic policy gates actions.**
+- Treat ambiguous payment states conservatively.
+- Explain recommendations and compare alternatives.
+- Keep demo metrics clearly separated from real payment performance.
 
-## Demo positioning
-- **AI reasons, policy controls money.**
-- Synthetic batch metrics demonstrate measured recovery instead of a single cherry-picked transaction.
-- **Razorpay webhook adapter is implemented:** `payment.failed`, `payment.authorized`, and `payment.captured` are accepted at `/api/razorpay/webhook`. The server validates `x-razorpay-signature` with HMAC-SHA256 over the raw request body and uses `x-razorpay-event-id` for idempotent processing when Supabase is configured.
-- The browser never receives Razorpay secrets; live webhook validation is enabled only when `RAZORPAY_WEBHOOK_SECRET` is configured server-side. The demo itself remains test-mode/synthetic.
+## Current implementation status
 
-## Run
-```bash
-npm install
-npm run dev
-```
+| Area | Status |
+| --- | --- |
+| Next.js dashboard | Implemented |
+| Deterministic risk classification | Implemented |
+| Recovery policy and counterfactual modules | Implemented |
+| Synthetic benchmark/evaluation logic | Implemented |
+| Razorpay API helper | Implemented, requires server-side test credentials |
+| Webhook HMAC verification helper | Implemented and unit-tested |
+| HTTP webhook receiver and event persistence | **Not implemented / not mounted** |
+| Analyze, recover, verify, counterfactual HTTP routes | **Not implemented / not mounted** |
+| Supabase event storage | Helper exists; no mounted webhook workflow |
 
-## Build
-```bash
-npm run build
-npm start
-```
+The repository contains `razorpay.js` with a raw-payload HMAC-SHA256 verifier and `tests/razorpay-webhook.test.js`. These are reusable primitives only. There is currently no Next.js route handler at `app/api/razorpay/webhook/route.js`; do not register this demo as a live Razorpay webhook endpoint.
 
-## Important
-The UI's recovery numbers are synthetic evaluation/demo values. Do not present them as production Razorpay results. The prototype does not contain real payment credentials or production payment execution.
+`route.js` at the repository root is not an App Router endpoint. The actual application entry point is `app/page.js`.
 
+## Run locally
 
-## Implementation status and limitations
-
-This repository is a prototype, not a production payment service. The current tracked source includes the Next.js UI, deterministic recovery/policy modules, a Razorpay REST helper, a webhook-signature verification helper, and local unit tests.
-
-**Important implementation boundary:** the tracked repository tree does not currently contain the documented `app/api/*` route handlers or a deployable Razorpay webhook receiver. Therefore, references below to `/api/razorpay/webhook`, `/api/analyze`, `/api/recover`, `/api/verify`, `/api/counterfactual`, and `/api/evaluate` describe intended integration paths, not verified live endpoints in this commit. Do not configure a real Razorpay webhook against this demo yet.
-
-The `razorpay.js` helper can make authenticated Razorpay REST calls when test credentials are configured, and `verifyWebhookSignature` validates HMAC-SHA256 signatures over the exact raw payload. The helper alone does not receive HTTP requests, persist events, or provide replay protection.
-
-The UI's recovery numbers and benchmark examples are synthetic. No live payment processing, customer charging, or production recovery performance is claimed.
-
-## Local setup
+Requirements: Node.js 20 or 22 and npm.
 
 ```bash
 npm install
 npm run dev
 ```
 
-For local checks:
+Open http://localhost:3000.
+
+## Validate
 
 ```bash
 npm test
 npm run build
 ```
+
+The Node test suite covers deterministic recovery-policy gates, risk classification, counterfactual decision ordering, and webhook signature verification. Tests use synthetic inputs and do not call Razorpay, Supabase, or an AI provider.
 
 ## Environment and secrets
 
-Never commit credentials. Razorpay credentials and any future database/model credentials must be stored in the deployment platform's encrypted environment settings. Use Razorpay Test Mode only during development. No secrets are required to run the deterministic UI and unit tests.
+The dashboard and deterministic tests do not require credentials. Optional Razorpay REST helpers read `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`; webhook signature verification reads `RAZORPAY_WEBHOOK_SECRET`. Keep all values server-side and use Razorpay Test Mode only. Never commit credentials or expose them through `NEXT_PUBLIC_*` variables.
 
-## Decision optimization
-RAID now includes a counterfactual endpoint (`POST /api/counterfactual`) that compares RECOVER NOW, VERIFY FIRST and ESCALATE using expected value and duplicate-risk cost. It is decision support only; it never moves money.
+## Demo limitations
 
-## Benchmark
-`POST /api/evaluate` generates a reproducible 10,000-event synthetic universe (seed 42), runs an explainable risk model + deterministic policy engine on every record, and compares RAID against a naive recovery baseline. The UI loads with a precomputed seed-42 result for judge visibility, and the button reruns the same benchmark server-side. Benchmark recovery is simulated and safe; it never represents production Razorpay performance.
+- Recovery amounts, benchmark results, and example events are synthetic.
+- No production recovery rate or payment outcome is claimed.
+- The current UI is a prototype, not a production payment service.
+- A mounted webhook receiver, persistent idempotency store, and provider integration tests are future work.
 
-## Architecture upgrade (v3)
-The decision path is now Observe → Reconstruct → Diagnose → Predict → Policy Gate → Verify. The counterfactual endpoint estimates expected value for Recover Now, Verify First and Escalate so the system can explain not only what it recommends, but why alternative actions are worse.
+## Architecture
 
-## Local unit tests
+The intended decision flow is:
 
-Run the deterministic safety and decision-logic suite with:
+`Observe → Reconstruct → Diagnose → Predict → Policy Gate → Verify`
 
-```bash
-npm test
-```
-
-The suite covers recovery-policy gates, duplicate-charge and late-authorization handling, risk-model state classification, and counterfactual option ordering. See [TESTING.md](./TESTING.md) for scope and limitations. These tests do not call live payment or AI providers and do not move money.
+The current repository implements local deterministic policy/risk/evaluation modules and a dashboard. The full server-side integration described in [README-BACKEND.md](./README-BACKEND.md) is design documentation, not a claim that those HTTP endpoints are live.
