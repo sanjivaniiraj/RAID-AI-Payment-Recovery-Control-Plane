@@ -1,29 +1,51 @@
-# RAID Backend / API / Database Upgrade
+# Backend integration design — not currently mounted
 
-This upgrade adds a server-side control plane without exposing payment secrets to the browser.
+This document records the intended server-side architecture for RAID. **The endpoints below are planned integration work, not implemented HTTP routes in the current repository.** Do not configure a real Razorpay webhook against this deployment.
 
-## Endpoints
-- `GET /api/health` — configuration health check.
-- `POST /api/analyze` — AI/deterministic diagnosis + policy gate + audit write.
-- `POST /api/recover` — policy-gated execution adapter. For an authorized payment it can capture; for a failed payment it creates a bounded retry order rather than charging automatically.
-- `POST /api/verify` — fetches the Razorpay payment status for verification.
-- `POST /api/razorpay/webhook` — validates Razorpay's HMAC signature and deduplicates webhook events.
+## Planned endpoints
 
-## Database
-Run `supabase/schema.sql` in a Supabase SQL editor, then add the values from `.env.example` to Vercel Environment Variables.
+| Endpoint | Intended responsibility | Current status |
+| --- | --- | --- |
+| `GET /api/health` | Report server-side integration configuration | Not mounted |
+| `POST /api/analyze` | Diagnose payment state and apply policy checks | Not mounted |
+| `POST /api/recover` | Execute a bounded, policy-approved test-mode action | Not mounted |
+| `POST /api/verify` | Retrieve provider payment status | Not mounted |
+| `POST /api/razorpay/webhook` | Verify raw-body HMAC, validate event, deduplicate, persist | Not mounted |
 
-## Razorpay setup
-Use Test Mode keys. Configure a public HTTPS webhook URL:
-`https://YOUR-DOMAIN/api/razorpay/webhook`
+## Existing primitives
 
-Subscribe to payment events such as `payment.authorized`, `payment.captured`, and `payment.failed`.
+- `razorpay.js` contains a server-side Razorpay REST helper and `verifyWebhookSignature(rawBody, signature)`.
+- `supabase.js` contains a small Supabase REST helper and best-effort audit writer.
+- `tests/razorpay-webhook.test.js` tests the HMAC verifier with synthetic payloads.
 
-## AI
-If `OPENAI_API_KEY` is present, `/api/analyze` uses the configured Responses API model. If it is absent, RAID falls back to a deterministic diagnosis so the demo remains functional.
+These modules do not by themselves create HTTP endpoints, event persistence, or replay protection.
 
-## Safety
-The model never gets direct money-moving authority. `lib/policy.js` is the final gate. The recovery endpoint refuses actions outside the policy.
+## Planned webhook sequence
 
-## Razorpay webhook readiness
+1. Read the request body as raw bytes/text before JSON parsing.
+2. Verify `x-razorpay-signature` with `RAZORPAY_WEBHOOK_SECRET`.
+3. Parse JSON only after signature verification.
+4. Allowlist supported event names and validate required identifiers.
+5. Require a stable provider event ID and enforce a unique database constraint.
+6. Persist the event idempotently before acknowledging it.
+7. Record processing status and handle retries safely.
 
-The webhook adapter is implemented at `/api/razorpay/webhook` for `payment.failed`, `payment.authorized`, and `payment.captured`. It verifies `x-razorpay-signature` with HMAC-SHA256 over the raw body and uses `x-razorpay-event-id` with the `webhook_events` table for idempotency when Supabase is configured. No Razorpay secret is exposed to the browser.
+## Planned database
+
+A future Supabase migration should define a `webhook_events` table with a unique event ID, event type, received timestamp, payload hash, processing status, and safe error metadata. Avoid storing unnecessary personal or payment-card data.
+
+## Environment variables
+
+Keep credentials in server-only environment settings:
+
+- `RAZORPAY_KEY_ID`
+- `RAZORPAY_KEY_SECRET`
+- `RAZORPAY_WEBHOOK_SECRET`
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY`
+
+Use Razorpay Test Mode only. Never expose secrets through client-side bundles or `NEXT_PUBLIC_*` variables.
+
+## Safety boundary
+
+The model must not have direct money-moving authority. Any future recovery route must validate input, verify current payment state, apply deterministic policy gates, enforce idempotency, and default to escalation when evidence is incomplete. No real payment action should be enabled by this design document alone.
