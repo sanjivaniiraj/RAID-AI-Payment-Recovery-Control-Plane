@@ -34,6 +34,19 @@ test('rejects signatures with a different length without throwing', () => {
   assert.equal(verifyWebhookSignature('payload', 'short'), false);
 });
 
+test('accepts the exact raw bytes when the request body is a Buffer', () => {
+  process.env.RAZORPAY_WEBHOOK_SECRET = 'local-test-secret';
+  const body = Buffer.from('{"event":"payment.failed","amount":100}', 'utf8');
+  assert.equal(verifyWebhookSignature(body, signature(body, 'local-test-secret')), true);
+});
+
+test('rejects a same-length signature containing non-hex characters', () => {
+  process.env.RAZORPAY_WEBHOOK_SECRET = 'local-test-secret';
+  const body = '{"event":"payment.failed"}';
+  const malformed = 'z'.repeat(64);
+  assert.equal(verifyWebhookSignature(body, malformed), false);
+});
+
 test.after(() => {
   if (originalSecret === undefined) delete process.env.RAZORPAY_WEBHOOK_SECRET;
   else process.env.RAZORPAY_WEBHOOK_SECRET = originalSecret;
