@@ -51,3 +51,15 @@ test.after(() => {
   if (originalSecret === undefined) delete process.env.RAZORPAY_WEBHOOK_SECRET;
   else process.env.RAZORPAY_WEBHOOK_SECRET = originalSecret;
 });
+test('accepts an uppercase hexadecimal representation of the valid signature', () => {
+  process.env.RAZORPAY_WEBHOOK_SECRET = 'local-test-secret';
+  const body = Buffer.from('{"event":"payment.captured"}', 'utf8');
+  const valid = signature(body, 'local-test-secret').toUpperCase();
+  assert.equal(verifyWebhookSignature(body, valid), true);
+});
+
+test('rejects non-string signatures and unsupported body values safely', () => {
+  process.env.RAZORPAY_WEBHOOK_SECRET = 'local-test-secret';
+  assert.equal(verifyWebhookSignature('payload', Buffer.alloc(32)), false);
+  assert.equal(verifyWebhookSignature({ body: 'payload' }, 'a'.repeat(64)), false);
+});
