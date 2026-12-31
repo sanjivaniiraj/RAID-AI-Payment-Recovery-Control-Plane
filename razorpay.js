@@ -25,12 +25,17 @@ export async function razorpay(path, { method = 'GET', body } = {}) {
 
 export function verifyWebhookSignature(rawBody, signature) {
   const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
-  if (!secret || !signature) return false;
-  const expected = crypto.createHmac('sha256', secret).update(rawBody, 'utf8').digest('hex');
-  const expectedBuffer = Buffer.from(expected, 'utf8');
-  const signatureBuffer = Buffer.from(signature, 'utf8');
-  if (expectedBuffer.length !== signatureBuffer.length) return false;
-  return crypto.timingSafeEqual(expectedBuffer, signatureBuffer);
+  if (!secret || typeof signature !== 'string' || !/^[a-f0-9]{64}$/i.test(signature)) {
+    return false;
+  }
+  if (typeof rawBody !== 'string' && !Buffer.isBuffer(rawBody) && !(rawBody instanceof Uint8Array)) {
+    return false;
+  }
+
+  // Hash the exact bytes received. Do not parse or re-serialize webhook JSON first.
+  const expected = crypto.createHmac('sha256', secret).update(rawBody).digest();
+  const received = Buffer.from(signature, 'hex');
+  return received.length === expected.length && crypto.timingSafeEqual(expected, received);
 }
 
 export async function fetchPayment(paymentId) {
