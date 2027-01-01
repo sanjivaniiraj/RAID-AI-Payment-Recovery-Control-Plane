@@ -21,11 +21,12 @@ RAID is a hackathon prototype exploring safer payment-recovery decisions. It com
 | Synthetic benchmark/evaluation logic | Implemented |
 | Razorpay API helper | Implemented, requires server-side test credentials |
 | Webhook HMAC verification helper | Implemented and unit-tested |
+| Webhook envelope normalization | Implemented and unit-tested; not mounted as an HTTP route |
 | HTTP webhook receiver and event persistence | **Not implemented / not mounted** |
 | Analyze, recover, verify, counterfactual HTTP routes | **Not implemented / not mounted** |
 | Supabase event storage | Helper exists; no mounted webhook workflow |
 
-The repository contains `razorpay.js` with a raw-payload HMAC-SHA256 verifier and `tests/razorpay-webhook.test.js`. These are reusable primitives only. There is currently no Next.js route handler at `app/api/razorpay/webhook/route.js`; do not register this demo as a live Razorpay webhook endpoint.
+The repository contains `razorpay.js` with a raw-payload HMAC-SHA256 verifier and `webhook-event.js` with post-verification event-envelope validation and minimal audit-record normalization. These are reusable primitives only. Unit tests cover signature verification and event normalization. There is currently no Next.js route handler at `app/api/razorpay/webhook/route.js`; do not register this demo as a live Razorpay webhook endpoint.
 
 `route.js` at the repository root is not an App Router endpoint. The actual application entry point is `app/page.js`.
 
