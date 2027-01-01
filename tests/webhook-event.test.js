@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { normalizeRazorpayWebhook } from '../webhook-event.js';
 
 const validEvent = {
@@ -30,7 +31,7 @@ test('accepts raw Buffer bytes without changing their hash', () => {
   const raw = Buffer.from(JSON.stringify(validEvent));
   assert.equal(
     normalizeRazorpayWebhook(raw, 'evt_test_002').payloadHash,
-    (awaitHash => awaitHash)(normalizeRazorpayWebhook(raw, 'evt_test_002').payloadHash)
+    createHash('sha256').update(raw).digest('hex')
   );
 });
 
