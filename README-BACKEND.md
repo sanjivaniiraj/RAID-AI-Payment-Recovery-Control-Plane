@@ -17,6 +17,8 @@ This document records the intended server-side architecture for RAID. **The endp
 - `razorpay.js` contains a server-side Razorpay REST helper and `verifyWebhookSignature(rawBody, signature)`.
 - `supabase.js` contains a small Supabase REST helper and best-effort audit writer.
 - `tests/razorpay-webhook.test.js` tests the HMAC verifier with synthetic payloads.
+- `webhook-event.js` validates supported payment event envelopes after signature verification and returns a minimal audit record with a SHA-256 payload hash.
+- `tests/webhook-event.test.js` covers supported event normalization, raw-byte hashing, event ID validation, malformed payloads, and invalid payment fields.
 
 These modules do not by themselves create HTTP endpoints, event persistence, or replay protection.
 
