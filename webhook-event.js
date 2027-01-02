@@ -16,7 +16,12 @@ export function normalizeRazorpayWebhook(rawBody, eventId) {
     throw new TypeError('Webhook body must be raw text or bytes');
   }
 
-  if (typeof eventId !== 'string' || eventId.trim().length === 0 || eventId.length > 255) {
+  if (
+    typeof eventId !== 'string' ||
+    eventId.trim().length === 0 ||
+    eventId.length > 255 ||
+    /[\u0000-\u001f\u007f]/.test(eventId)
+  ) {
     throw new TypeError('A valid Razorpay event ID is required');
   }
 
@@ -52,6 +57,11 @@ export function normalizeRazorpayWebhook(rawBody, eventId) {
     throw new TypeError('Webhook payment amount must be a non-negative integer');
   }
 
+  const currency = payment.currency;
+  if (currency !== undefined && (typeof currency !== 'string' || !/^[A-Z]{3}$/.test(currency))) {
+    throw new TypeError('Webhook payment currency must be a three-letter uppercase code');
+  }
+
   const payloadHash = crypto.createHash('sha256').update(rawBody).digest('hex');
 
   return Object.freeze({
@@ -60,7 +70,7 @@ export function normalizeRazorpayWebhook(rawBody, eventId) {
     paymentId: payment.id,
     createdAt,
     amount: amount ?? null,
-    currency: typeof payment.currency === 'string' ? payment.currency : null,
+    currency: currency ?? null,
     payloadHash,
   });
 }
