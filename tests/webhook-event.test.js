@@ -35,10 +35,11 @@ test('accepts raw Buffer bytes without changing their hash', () => {
   );
 });
 
-test('rejects missing or oversized event IDs', () => {
+test('rejects missing, oversized, or control-character event IDs', () => {
   const raw = JSON.stringify(validEvent);
   assert.throws(() => normalizeRazorpayWebhook(raw, ''), /event ID/);
   assert.throws(() => normalizeRazorpayWebhook(raw, 'x'.repeat(256)), /event ID/);
+  assert.throws(() => normalizeRazorpayWebhook(raw, 'evt_1\\nforged'), /event ID/);
 });
 
 test('rejects malformed JSON and unsupported event types', () => {
@@ -58,4 +59,25 @@ test('rejects missing payment identifiers and invalid amounts', () => {
     payload: { payment: { entity: { id: 'pay_test123', amount: -1 } } }
   };
   assert.throws(() => normalizeRazorpayWebhook(JSON.stringify(invalidAmount), 'evt_4'), /amount/);
+});
+
+test('rejects malformed currency codes', () => {
+  for (const currency of ['inr', 'IN', 'INR1', '', 123]) {
+    const event = {
+      ...validEvent,
+      payload: { payment: { entity: { ...validEvent.payload.payment.entity, currency } } }
+    };
+    assert.throws(
+      () => normalizeRazorpayWebhook(JSON.stringify(event), 'evt_currency'),
+      /currency/
+    );
+  }
+});
+
+test('allows an omitted currency and normalizes it to null', () => {
+  const event = {
+    ...validEvent,
+    payload: { payment: { entity: { id: 'pay_test123', amount: 12500 } } }
+  };
+  assert.equal(normalizeRazorpayWebhook(JSON.stringify(event), 'evt_no_currency').currency, null);
 });
